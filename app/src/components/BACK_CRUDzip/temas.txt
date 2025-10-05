@@ -1,0 +1,16 @@
+BACKEND:
+- Modelos y relaciones
+- Rutas y controladores
+- Autenticación, gestión de sesión (tradicional y google)
+- Cors
+- Servicios externos. Procesamiento con IA
+- Subida de archivos. Gestión de carpetas
+
+FRONTEND:
+- Organización de proyectos complejos.
+- Zona de usuarios : publica y privada
+- Zona de admin
+- Gestión de modelos desde el front - CRUD
+- Manejo de archivos
+- Integración IA en el proyecto
+- Pasarela de pago - Mercado Pago

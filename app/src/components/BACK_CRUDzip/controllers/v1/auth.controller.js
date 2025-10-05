@@ -1,0 +1,128 @@
+const Usuario = require("../../models/usuario.model");
+const Rol = require("../../models/rol.model");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+const saltBcrypt = 10;
+
+// Función para generar tokens
+const generateTokens = (usuario) => {
+  const accessToken = jwt.sign(
+    { id: usuario.id, rol: usuario.Rol.codigo },
+    process.env.JWT_SECRET,
+    { expiresIn: "15m" }
+  );
+  const refreshToken = jwt.sign(
+    { id: usuario.id },
+    process.env.JWT_REFRESH_SECRET,
+    { expiresIn: "7d" }
+  );
+  return { accessToken, refreshToken };
+};
+
+// Registrar un nuevo usuario
+exports.register = async (req, res, next) => {
+  try {
+    const { nombre, email, password, rolId } = req.body;
+
+    if (!rolId) {
+      res.status(401).json({
+        success: false,
+        message: "Se requiere el rol",
+        data: {},
+      });
+    }
+
+    // Hashear la contraseña
+    const hashedPassword = await bcrypt.hash(password, saltBcrypt);
+
+    const nuevoUsuario = await Usuario.create({
+      nombre,
+      email,
+      password: hashedPassword,
+      rolId: rolId , 
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Usuario registrado exitosamente",
+      data: { id: nuevoUsuario.id, email: nuevoUsuario.email },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Iniciar sesión
+exports.login = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    const usuario = await Usuario.findOne({
+      where: { email },
+      include: { model: Rol, attributes: ["codigo"] },
+    });
+    if (!usuario) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Credenciales incorrectas" });
+    }
+
+    const isMatch = await bcrypt.compare(password, usuario.password);
+    if (!isMatch) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Credenciales incorrectas" });
+    }
+
+    const tokens = generateTokens(usuario);
+
+    res.json({
+      success: true,
+      message: "Inicio de sesión exitoso",
+      data: tokens,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Refrescar el token
+exports.refreshToken = async (req, res, next) => {
+  try {
+    const { token } = req.body;
+    if (!token) {
+      return res
+        .status(401)
+        .json({
+          success: false,
+          message: "Token de refresco no proporcionado",
+        });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+    const usuario = await Usuario.findByPk(decoded.id, {
+      include: { model: Rol, attributes: ["codigo"] },
+    });
+
+    if (!usuario) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Usuario no encontrado" });
+    }
+
+    const tokens = generateTokens(usuario);
+    res.json({
+      success: true,
+      message: "Token refrescado exitosamente",
+      data: tokens,
+    });
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Token de refresco inválido" });
+    }
+    next(error);
+  }
+};
